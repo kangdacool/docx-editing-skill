@@ -152,6 +152,13 @@ def set_paper(doc, paper="a4", body_width_in=BODY_W_IN, tb_margin_in=1.0):
     return doc
 
 
+def _cap_end(s):
+    """제목형 캡션(한 문장)은 끝 마침표를 뗀다. 문장이 여럿인 설명형 캡션은 남긴다 --
+    떼면 앞 문장들은 마침표로 끝나고 마지막만 맨끝이 된다(T4 그림 1, 2026-10-10)."""
+    s = s.rstrip()
+    return s if ". " in s.rstrip(". ") else s.rstrip(". ")
+
+
 # ── 골격 1: 원고 totale ────────────────────────────────────────────────────
 def manuscript_shell(out, title, sections, *, authors=None, abstract=None,
                      cover=None, tables=(), figures=(), values=None,
@@ -234,7 +241,7 @@ def manuscript_shell(out, title, sections, *, authors=None, abstract=None,
             widths = tb[2] if len(tb) > 2 else None
             rows = _fill_table(rows, values, where=f"Table {i}")
             cap = doc.add_paragraph()                      # 제목은 표 «위» (저널 관습)
-            cr = cap.add_run(table_caption.format(i=i, caption=caption).rstrip(". ")
+            cr = cap.add_run(_cap_end(table_caption.format(i=i, caption=caption))
                              if caption else table_caption.format(i=i, caption="").rstrip(". "))
             cr.bold = True
             cr.font.size = Pt(10)
@@ -263,17 +270,83 @@ def manuscript_shell(out, title, sections, *, authors=None, abstract=None,
             pic.paragraph_format.keep_with_next = True     # 캡션이 다른 그림에 붙지 않게
             cap = doc.add_paragraph()
             cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            cr = cap.add_run(figure_caption.format(i=i, caption=caption).rstrip(". ")
+            cr = cap.add_run(_cap_end(figure_caption.format(i=i, caption=caption))
                              if caption else figure_caption.format(i=i, caption="").rstrip(". "))
             cr.font.size = Pt(9)
 
+    _breaks_to_page_break_before(doc)               # 빈 쪽 방지 (2026-10-12)
     _add_page_numbers(doc)                          # 필수 — 원고도 예외 없음 (2026-09-03)
     _clean_props(doc)
 
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out))
+    if values is not None:
+        _report_key_diff(out, sections)
     return {"body_words": body_words, "per_section": per_section,
             "refs": refs, "path": str(out)}
+
+
+def _report_key_diff(out, sections):
+    """본문 절이 쓰는 {{키}} 를 직전 빌드와 비교해 추가·삭제를 찍는다(게이트 아님).
+    문장을 고친 뒤 «새 수치를 들였는가 / 무엇이 빠졌는가»를 한 줄로 보게 한다 --
+    수치 대조는 «있는 숫자가 맞나»만 보고, 숫자가 사라진 것은 말하지 않는다.
+    스냅숏: <out 폴더>/_build/<out stem>.keys.json (2026-10-10 T4, 손 스크립트로 하던 확인)."""
+    import json
+    raw = _load_sections(sections, None)
+    now = {stem: sorted(set(PLACEHOLDER.findall(md))) for stem, _t, md in raw}
+    snap = Path(out).parent / "_build" / (Path(out).stem + ".keys.json")
+    if snap.exists():
+        prev = json.loads(snap.read_text(encoding="utf-8"))
+        a = sorted(set().union(*map(set, now.values())) - set().union(*map(set, prev.values())))
+        d = sorted(set().union(*map(set, prev.values())) - set().union(*map(set, now.values())))
+        moved = sorted(k for st in now for k in set(now[st]) - set(prev.get(st, []))
+                       if k not in a)
+        if a or d or moved:
+            print(f"키 변화(직전 빌드 대비): 추가 {a or '없음'} | 삭제 {d or '없음'}"
+                  + (f" | 절 이동 {moved}" if moved else ""))
+        else:
+            print("키 변화(직전 빌드 대비): 없음")
+    snap.parent.mkdir(exist_ok=True)
+    snap.write_text(json.dumps(now, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def _breaks_to_page_break_before(doc):
+    """`add_page_break()` 가 만든 «쪽나눔만 든 빈 문단»을 다음 문단의 `pageBreakBefore` 로 바꾼다.
+
+    왜 (2026-10-10 labmed 렌더, 2026-10-12 재현): 앞 블록이 쪽 바닥 근처에서 끝나면 그 빈 문단
+    (과 바로 앞의 빈 간격 문단)이 혼자 다음 쪽으로 넘어가고, 그 «뒤»에서 다시 쪽이 끊겨 **빈 쪽**이
+    생긴다. pageBreakBefore 는 «다음 내용이 새 쪽에서 시작한다»만 말하므로 빈 쪽을 만들 수 없다.
+    다음 요소가 표면 문단 속성을 못 다니 그때는 원래 쪽나눔 문단을 둔다. 반환: 바꾼 수.
+
+    ⚠ 하류 주의: 이 docx 를 한글로 hwpx 로 바꾸면 pageBreakBefore 가 «문단 스타일(paraPr)»에 실린다. 그 스타일을
+    복사해 새 스타일을 만드는 hwpx 빌더는 복사본에서 pageBreakBefore 를 꺼야 한다(2026-10-12 T4: 캡션 스타일이
+    물려받아 표마다 한 쪽, 그림 캡션은 다음 쪽 -- `hwpx-editing` SKILL 1단계).
+    """
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    body = doc.element.body
+    txt = lambda el: "".join(t.text or "" for t in el.iter(qn("w:t")))
+    is_break = lambda el: el.tag == qn("w:p") and el.xml.count('w:type="page"') == 1 and not txt(el)
+    n = 0
+    for el in [e for e in body if is_break(e)]:
+        nxt = el.getnext()
+        if nxt is None or nxt.tag != qn("w:p"):
+            continue
+        prev = el.getprevious()
+        if (prev is not None and prev.tag == qn("w:p") and not txt(prev)
+                and prev.find(".//" + qn("w:drawing")) is None and 'w:type="page"' not in prev.xml
+                and prev.find(".//" + qn("w:sectPr")) is None):
+            body.remove(prev)                         # 쪽 끝에 남는 빈 간격 문단
+        body.remove(el)
+        ppr = nxt.find(qn("w:pPr"))
+        if ppr is None:
+            ppr = OxmlElement("w:pPr")
+            nxt.insert(0, ppr)
+        if ppr.find(qn("w:pageBreakBefore")) is None:
+            pos = sum(1 for c in ppr if c.tag in (qn("w:pStyle"), qn("w:keepNext"), qn("w:keepLines")))
+            ppr.insert(pos, OxmlElement("w:pageBreakBefore"))   # 스키마 순서: pStyle·keepNext·keepLines 뒤
+        n += 1
+    return n
 
 
 def _add_page_numbers(doc):
@@ -353,6 +426,7 @@ def brief_shell(out, title, blocks, *, subtitle=None, values=None, footer=None,
         fr.font.size = Pt(8)
         fr.italic = True
 
+    _breaks_to_page_break_before(doc)               # 빈 쪽 방지 (2026-10-12)
     _add_page_numbers(doc)                          # 필수 — 끄는 옵션을 두지 않는다
     _clean_props(doc)
 

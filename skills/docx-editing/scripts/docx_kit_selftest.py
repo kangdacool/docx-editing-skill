@@ -113,6 +113,10 @@ check("표를 저널 표로 붙인다", len(d.tables) == 1)
 check("표 제목이 표 «위»에 온다", "Table 1. 기저 특성" in alltext)
 check("별표를 글자로 남기지 «않는다»", "**" not in alltext)
 check("본문 단어를 센다", res["body_words"] > 0 and res["body_words"] <= 100)
+_xml = d.element.body.xml
+check("쪽나눔을 «빈 문단»으로 남기지 «않는다»(빈 쪽 원인)",
+      'w:type="page"' not in _xml and _xml.count("w:pageBreakBefore") == 3,
+      "page=%d pbb=%d" % (_xml.count('w:type="page"'), _xml.count("w:pageBreakBefore")))
 
 try:
     manuscript_shell(tmp / "x.docx", "t", [("S", "{{없는키}}")], values={})

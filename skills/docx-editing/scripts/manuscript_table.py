@@ -380,6 +380,10 @@ def add_journal_table(doc, rows, col_widths=None, header_rows=1, font_size=9,
         set_row_bottom_rule(table.rows[header_rows - 1])
         for i in range(header_rows):
             repeat_header_row(table.rows[i])
+            # 머리행을 첫 자료행에 붙인다 — 캡션의 keep_with_next 만으로는 «제목+머리행»이 쪽 끝에 홀로 남았다(2026-10-12 보충 S3·S4)
+            for cell in table.rows[i].cells:
+                for p in cell.paragraphs:
+                    p.paragraph_format.keep_with_next = True
     if col_widths is None:
         # 기본값(2026-09-09): 같은 파일의 col_widths_for() — "Always pass these"는
         # 사람이 기억해야 하는 규칙이라 지켜지지 않았다. 명시적 인자가 언제나 이긴다.
@@ -407,4 +411,7 @@ def add_journal_table(doc, rows, col_widths=None, header_rows=1, font_size=9,
         # balloons to several lines tall. Keep only the label's paragraph.
         for p in merged.paragraphs[1:]:
             p._element.getparent().remove(p._element)
+    # 기본값으로 행을 쪼개지 않는다(2026-10-12): no_row_split 이 있었는데 이 함수가 부르지 않아
+    # document_shell 경유 표가 쪽 경계에서 「All patients (no age, cause or EMS- / witness restriction)」로 갈렸다.
+    no_row_split(table)
     return table
