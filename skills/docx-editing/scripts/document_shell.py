@@ -165,7 +165,8 @@ def manuscript_shell(out, title, sections, *, authors=None, abstract=None,
                      word_limit=None, no_count=(), subtitle=None,
                      paper="a4",
                      table_caption="Table {i}. {caption}",
-                     figure_caption="Figure {i}. {caption}"):
+                     figure_caption="Figure {i}. {caption}",
+                     typography=None, table_caption_period=None):
     """원고 totale 을 조립한다. 검토용 표지는 «쪽을 끊어» 붙으므로 투고 시 통째로 뺀다.
 
     배치:  [표지] → 제목·저자 → [초록] → 본문 절 → [표] → [그림]
@@ -182,6 +183,18 @@ def manuscript_shell(out, title, sections, *, authors=None, abstract=None,
     values     {{키}} 사전. 주면 미치환 시 «멈춘다»
     word_limit 본문 단어 상한. 넘으면 «멈춘다»
     no_count   본문 단어에 세지 않을 절의 stem 들(선언·감사·참고문헌 등)
+    typography None 이면 Word 기본 스타일 그대로(제목이 «파란» Heading). 투고 원고는
+               typography={} (Times New Roman 11) 또는 {"font": "...", "size": 10} 을 준다 —
+               md_to_docx.manuscript_typography 를 본문 렌더 «전에» 건다(2026-10-14 jpmph: 파란 제목이
+               렌더에서야 보여 빌더마다 사후 polish() 를 짰다). ⚠ 기본값을 바꾸지 않은 이유: 이 골격을 쓰는
+               빌더가 열 곳이 넘고, KHP 는 이 docx 를 다시 hwpx 로 옮긴다 — 공용 골격의 기본값 변경은
+               하류 배치를 조용히 깨뜨린다(2026-10-12 pageBreakBefore 사고).
+
+    table_caption_period
+               None(기본)이면 한 문장 표 제목의 끝 마침표를 뗀다(_cap_end, 지금까지의 동작). True 를 주면 표 제목을
+               마침표로 끝낸다 — 목표 저널의 게재본이 그렇게 찍을 때(CCLM 60/60, Resuscitation 97%; 프로필
+               agent/tools/journal_profiles/<저널>.json 의 table_caption_period). 2026-11-05 labmed: 골격이 뗀 마침표를
+               두 빌더가 사후에 다시 붙였고, 그 전까지는 아무 검사도 이 어긋남을 못 봤다(audit_journal_norms_v4 가 본다).
 
     반환: {"body_words", "per_section", "refs", "path"} -- 보고는 호출자가 한다.
     """
@@ -206,6 +219,9 @@ def manuscript_shell(out, title, sections, *, authors=None, abstract=None,
                         f"({body_words}/{word_limit}). 절별: {per_section}")
 
     doc = set_paper(Document(), paper)
+    if typography is not None:
+        from md_to_docx import manuscript_typography
+        manuscript_typography(doc, **typography)
 
     if cover:
         render_markdown(doc, cover)
@@ -241,8 +257,11 @@ def manuscript_shell(out, title, sections, *, authors=None, abstract=None,
             widths = tb[2] if len(tb) > 2 else None
             rows = _fill_table(rows, values, where=f"Table {i}")
             cap = doc.add_paragraph()                      # 제목은 표 «위» (저널 관습)
-            cr = cap.add_run(_cap_end(table_caption.format(i=i, caption=caption))
-                             if caption else table_caption.format(i=i, caption="").rstrip(". "))
+            _cap = (_cap_end(table_caption.format(i=i, caption=caption))
+                    if caption else table_caption.format(i=i, caption="").rstrip(". "))
+            if caption and table_caption_period is True and not _cap.endswith("."):
+                _cap += "."
+            cr = cap.add_run(_cap)
             cr.bold = True
             cr.font.size = Pt(10)
             cap.paragraph_format.keep_with_next = True     # 제목이 표와 떨어지지 않게

@@ -16,7 +16,7 @@ from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Pt, RGBColor
+from docx.shared import Mm, Pt, RGBColor
 
 INLINE = re.compile(r"(\*\*.+?\*\*|`.+?`|\*[^*]+?\*|\^[^^\s]+?\^)")
 
@@ -291,6 +291,8 @@ def main():
     src = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.splitext(src)[0] + ".docx"
     doc = Document()
+    for s in doc.sections:               # python-docx 기본 서식은 US Letter다. 이 랩의 종이는 A4
+        s.page_width, s.page_height = Mm(210), Mm(297)
     style = doc.styles["Normal"]
     style.font.name = "Calibri"
     style.font.size = Pt(10.5)

@@ -50,6 +50,18 @@ from docx_kit import render_markdown, add_journal_table, brief_table, render_doc
 재서 «표 높이 최소 · 토큰 중간 끊김 0» 폭을 고른다(여러 표 공통 폭·열 고정 가능). 사람이 높이를 줄이려고
 폭을 손으로 좁히다 「번/호」를 끊은 데서 나왔다(2026-09-15). 적용 전 `--probe` 줄 수를 렌더와 두세 칸 맞춘다.
 
+⭐ **수식은 ASCII(「sum(w_k r_k)」)로 쓰지 말고 `scripts/docx_math.py`** — 소스에 `$...$` LaTeX, 렌더 전 `protect()`, 저장 전 `apply_math()` 로
+Word 수식 개체(OMML)가 된다(Office 의 MML2OMML.XSL, `pip install latex2mathml`). 연구자 2026-10-15: 「워드 전체에 수식 쓰면 안돼? 너무 보기 불편해」.
+
+⭐ **공저자·심사자가 «빌드된 docx»를 변경추적으로 고쳐 보내면 `scripts/apply_tracked_changes.py`** — 원고 소스(`sections/*.md` + `{{키}}` 수치 사전)에
+되옮긴다. 문단을 렌더해 원문과 맞추고, 확정문의 렌더값을 `{{키}}`로 되돌린 뒤 다시 렌더해 글자 대조(불일치는 적용하지 않고 보고). 캡션·주석·라벨은
+「대응 없음」으로 나오니 빌더에서 손으로. 메모는 `korean-prose/scripts/review_pairs.py` 가 `comments.tsv` 로 뽑는다. 2026-10-14 KHP 51/51 문단, 손으로 옮겼으면 하루였다.
+
+⭐ **반대로 «남(책임연구자)이 쥔 docx»에 내 제안을 «변경추적으로 얹을» 때는 `scripts/tracked_edit.py`** —
+`add_tracked_insertion`(문단 끝 삽입)·`add_tracked_deletion`(한 run 안 삭제)·`add_tracked_paragraph`(새 문단 — 문단기호까지 삽입표시),
+저장 뒤 `assert_reject_equals_original`(안전 불변식: 전부 거절=원본, 조용한 편집 0)·`assert_accept_equals_delta`(의도한 추가/삭제 확인).
+XML 함정(delText·문단기호 삽입표시)을 손으로 짜다 2회 재발(2026-09-11·2026-11-06)해서 묶었다. 자체검사 `tracked_edit_selftest.py`.
+
 > *(내력)* 2026-08-25까지 이 코드는 스킬 밖의 공용 도구 폴더에 있었다. 형제(hwpx·pptx)와 달랐고, 그래서
 > 못 찾아 다시 짰다. 옛 경로에는 **얇은 shim만** 남아 있다(기존 import 보호용) —
 > 새 코드는 위 경로로 직접 가져온다.
@@ -123,6 +135,15 @@ render_docx("out/문서.docx", "scratch/_render")     # PNG 쪽별
 
 조판 결함(글씨 축소·쪽 넘김·칸 밖으로 나간 글자·별표가 글자로 남음)은 **구조 검사로
 안 잡히고 렌더에서만 보인다.** 2026-08-25에 이 단계가 6종을 잡았다.
+
+**기존 문서를 고쳤으면 전후 서식도 본다.** `python agent/tools/docx_format_diff.py 옛판.docx 새판.docx`
+서식은 run 에 붙어 있어 `p.runs[0].text = 새글` 뒤 나머지 run 을 비우면 색·굵기가 함께 사라지고, 글자 대조는 통과한다
+(2026-11-05 업무분장표의 사람별 색). 문단을 통째로 덮어쓰지 말고 바꿀 글자가 든 run 만 고친다.
+
+⭐ **마지막 쪽이 몇 줄만 넘어갔으면 한 쪽을 줄인다 — 종이가 아깝다**(2026-10-30 연구자: 「9페이지인데
+3줄만 넘어가있으면, 표의 width를 조금 조절해서라도 8페이지로 조절하자」). 렌더에서 마지막 쪽이 몇 줄뿐이면
+넘기기 «전에» 줄인다. 손잡이 순서: ① 표 열 폭을 내용에 맞게 다시 나눠 표 높이를 줄인다(`min_height_widths.py`)
+② 문단·제목 앞뒤 간격 ③ 쪽 여백 몇 mm. ⛔ **글씨는 줄이지 않는다**(만성 편향 ①). 줄인 뒤 다시 렌더해 쪽수를 본다.
 
 ## 4½. ⛔ 넘기기 전 마지막 단계 — Word 재저장 (모든 .docx, 예외 없음)
 
