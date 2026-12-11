@@ -173,7 +173,7 @@ Conclusion→back-matter **2**, References 앞 **2**, Tables→Figures **1**.
 - ⛔ **정적 숫자 금지** — `PAGE`/`NUMPAGES` **필드**로. 「3 / 41」이면 낱장 누락까지 보인다.
 - ⚠ **절을 새로 열면 푸터가 안 따라온다**(가로/세로 혼합 문서에서 실제로 끊긴다) —
   `footer.is_linked_to_previous = False` 후 절마다 다시 단다.
-  구현 = `자체충족률논문/R/13_docx.py::page_numbers()`.
+  구현 = 한 국문 원고 빌더의 `page_numbers()`.
 
 **Manuscript totale.** 본문 md 파싱 + **표는 xlsx 에서 읽어 재조립(손타이핑 절대 금지, §6)** +
 main figure 1:1 + 전체 supplement. 표지에 **target journal 명시**. 빌드 스크립트 보존.

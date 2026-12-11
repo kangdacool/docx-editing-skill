@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.expanduser(
 from docx_kit import render_markdown, add_journal_table, brief_table, render_docx
 ```
 
-⚠️ **기계 고정 경로(`D:\...`)를 쓰지 않는다.** 형제 스킬의 소비자도 `expanduser`를 쓴다.
+⚠️ **기계 고정 경로(`D:\...`)를 쓰지 않는다.** 형제 스킬의 소비자도 `expanduser`를 쓴다. <!-- noleak -->
 
 `scripts/` 안에 전부 있다 — `docx_kit.py`(진입점) · `document_shell.py`(골격) ·
 `md_to_docx.py` · `manuscript_table.py` · `brief_builder.py`. `docx_kit.py` 머리말에

@@ -59,7 +59,7 @@ def new_doc(margin_cm=2.3, body_pt=10, paper="a4"):
     ⚠ 용지를 «명시»한다. python-docx 의 기본 템플릿은 **Letter(216x279mm)** 이고, 이 함수가
     용지를 안 잡으면 그대로 나간다. 화면에서도 PDF 로 뽑아도 렌더 PNG 로도 «안 보이고»,
     국내에서 A4 로 인쇄할 때 3% 축소돼 여백이 어긋나야 비로소 드러난다.
-    2026-09-03 실측(insaui4): 학생 배포 문서 6종이 전부 Letter 였다 — 인쇄해 보고서야 알았다.
+    2026-09-03 실측(한 수업 자료): 학생 배포 문서 6종이 전부 Letter 였다 — 인쇄해 보고서야 알았다.
     """
     doc = Document()
     st = doc.styles["Normal"]; st.font.name = "Calibri"; st.font.size = Pt(body_pt)

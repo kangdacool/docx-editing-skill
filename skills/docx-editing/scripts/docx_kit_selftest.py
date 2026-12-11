@@ -180,7 +180,7 @@ try:
 except Exception as _e:
     check("set_paper 가 동작한다", False, repr(_e))
 
-# 두 패널 표: 띠 줄의 «안쪽» P 값을 병합이 덮지 «않는다»(2026-10-02 face_mci Table 1 소득 P 0.670 사고)
+# 두 패널 표: 띠 줄의 «안쪽» P 값을 병합이 덮지 «않는다»(2026-10-02 한 원고 Table 1 의 안쪽 P 값 사고)
 _d3 = Document()
 _t3 = add_journal_table(_d3, [["Characteristic", "T1", "T2", "P", "T1", "T2", "P"],
                               ["Income", "", "", "0.670", "", "", "0.250"],

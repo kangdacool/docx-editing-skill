@@ -11,7 +11,7 @@ for _s in (sys.stdout, sys.stderr):
 
 from pathlib import Path
 
-sys.path.insert(0, r"C:\Users\User\.claude\skills\docx-editing\scripts")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from md_to_docx import unwrap  # noqa: E402
 
 CASES = [
@@ -52,10 +52,11 @@ if bad:
     sys.exit("⛔ %d개 실패" % bad)
 
 ## 실사고가 난 실제 문서로 한 번 더 — «있으면» 본다.
-## 이 스킬은 랩 공용이므로 특정 프로젝트 파일에 «의존»하면 안 된다(없으면 건너뛴다).
-src = Path(r"D:\Onedrive\2026-2\보건의료경제학\과제_병원폐업\report\01_intro.md")
-if not src.exists():
-    print("(실문서 확인 건너뜀 — %s 없음)" % src.name)
+## 이 스킬은 랩 공용이므로 특정 프로젝트 파일에 «의존»하면 안 된다 — 경로는 환경변수로 받고 없으면 건너뛴다.
+import os  # noqa: E402
+src = Path(os.environ.get("BLOCKQUOTE_REAL_DOC", ""))
+if not os.environ.get("BLOCKQUOTE_REAL_DOC") or not src.exists():
+    print("(실문서 확인 건너뜀 — BLOCKQUOTE_REAL_DOC 미지정 또는 파일 없음)")
     print("\n\u2705 4/4 — 고쳤고, 대조군 셋은 그대로다")
     raise SystemExit(0)
 joined = unwrap(src.read_text(encoding="utf-8").split("\n"))

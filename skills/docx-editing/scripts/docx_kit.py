@@ -82,7 +82,19 @@ def finalize_docx(path, author="Kang Seo"):
     실제 일은 `agent/tools/office_finalize.py` 가 한다(.pptx·.xlsx 도 같은 문 — 길은 하나).
     내용이 재저장 전후로 다르면 원본을 그대로 두고 멈춘다.
     """
-    sys.path.insert(0, r"D:\onedrive\claude\agent\tools")
+    # office_finalize.py 의 자리: 이미 sys.path 에 있으면 그대로(install_path.py), 아니면 $CLAUDE_TOOLS_DIR,
+    # 아니면 이 스킬이 놓인 설정 폴더의 형제 agent/tools(정본 배치). 기계 고정 경로는 쓰지 않는다.
+    import os
+    here = Path(__file__).resolve()
+    cands = [os.environ.get("CLAUDE_TOOLS_DIR"), *sys.path,
+             str(here.parents[4] / "agent" / "tools") if len(here.parents) > 4 else None]
+    for t in cands:
+        if t and (Path(t) / "office_finalize.py").exists():
+            if t not in sys.path:
+                sys.path.insert(0, t)
+            break
+    else:
+        raise ImportError("office_finalize.py 를 찾지 못했다 — 그 폴더를 환경변수 CLAUDE_TOOLS_DIR 로 지정한다")
     from office_finalize import finalize
     return finalize(str(Path(path).resolve()), author)
 
